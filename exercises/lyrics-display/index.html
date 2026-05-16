@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lyrics Display</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: #0d0d14;
+      color: #e8e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    h1 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #b0b0d0;
+      margin-bottom: 0.2rem;
+    }
+
+    .artist {
+      font-size: 0.82rem;
+      color: #555570;
+      margin-bottom: 2rem;
+      font-style: italic;
+    }
+
+    .lyric-display {
+      background: linear-gradient(145deg, #12122a, #1a1a38);
+      border: 1px solid #2a2a50;
+      border-radius: 16px;
+      padding: 2rem 2.5rem 3.5rem;
+      min-width: 340px;
+      max-width: 580px;
+      width: 100%;
+      text-align: center;
+      min-height: 140px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.5rem;
+      position: relative;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    .line-number {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #e94560;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+
+    .lyric-line {
+      font-size: 1.45rem;
+      font-weight: 400;
+      line-height: 1.6;
+      color: #f0f0ff;
+      transition: opacity 0.25s ease;
+    }
+
+    .lyric-line.fade { opacity: 0; }
+
+    .card-footer {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 0 0 0;
+    }
+
+    .progress-bar-track {
+      height: 3px;
+      background: #1e1e40;
+      border-radius: 0 0 16px 16px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #e94560, #ff7090);
+      border-radius: 0 0 16px 16px;
+      transition: width 0.3s ease;
+    }
+
+    .controls {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    button {
+      background: #1a1a38;
+      color: #c8c8e8;
+      border: 1px solid #2e2e58;
+      border-radius: 10px;
+      padding: 0.55rem 1.3rem;
+      font-size: 0.9rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    button:hover:not(:disabled) {
+      background: #252550;
+      border-color: #4040a0;
+      color: #fff;
+    }
+
+    button:disabled { opacity: 0.3; cursor: default; }
+
+    #playBtn {
+      background: #e94560;
+      border-color: #c03050;
+      color: #fff;
+      min-width: 100px;
+      font-weight: 600;
+    }
+
+    #playBtn:hover:not(:disabled) {
+      background: #ff5575;
+      border-color: #e94560;
+    }
+
+    #playBtn.pausing {
+      background: #1a1a38;
+      border-color: #e94560;
+      color: #e94560;
+    }
+
+    #playBtn.pausing:hover:not(:disabled) {
+      background: #2a1a28;
+    }
+
+    .song-select { margin-bottom: 1.75rem; }
+
+    select {
+      background: #12122a;
+      color: #c8c8e8;
+      border: 1px solid #2a2a50;
+      border-radius: 8px;
+      padding: 0.45rem 1rem;
+      font-size: 0.9rem;
+      font-family: inherit;
+      cursor: pointer;
+      outline: none;
+    }
+
+    select:focus { border-color: #4040a0; }
+  </style>
+</head>
+<body>
+
+<div class="song-select">
+  <select id="songSelect" aria-label="Choose a song"></select>
+</div>
+
+<h1 id="songTitle"></h1>
+<p class="artist" id="songArtist"></p>
+
+<div class="lyric-display" role="region" aria-label="Current lyric">
+  <div class="line-number" id="lineNumber" aria-hidden="true"></div>
+  <p class="lyric-line" id="lyricLine" aria-live="polite"></p>
+  <div class="card-footer">
+    <div class="progress-bar-track">
+      <div class="progress-bar-fill" id="progressBar"></div>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <button id="prevBtn" aria-label="Previous line">&#9664; Prev</button>
+  <button id="playBtn" aria-label="Play" aria-pressed="false">&#9654; Play</button>
+  <button id="nextBtn" aria-label="Next line">Next &#9654;</button>
+</div>
+
+<script type="module">
+  const songs = [
+    {
+      title: "Twinkle Twinkle Little Star",
+      artist: "Jane Taylor (1806) — Public Domain",
+      lines: [
+        "Twinkle, twinkle, little star,",
+        "How I wonder what you are!",
+        "Up above the world so high,",
+        "Like a diamond in the sky.",
+        "Twinkle, twinkle, little star,",
+        "How I wonder what you are!",
+      ]
+    },
+    {
+      title: "She'll Be Coming Round the Mountain",
+      artist: "American Folk Song — Public Domain",
+      lines: [
+        "She'll be coming round the mountain when she comes,",
+        "She'll be coming round the mountain when she comes,",
+        "She'll be coming round the mountain,",
+        "She'll be coming round the mountain,",
+        "She'll be coming round the mountain when she comes.",
+        "She'll be driving six white horses when she comes,",
+        "She'll be driving six white horses when she comes,",
+        "She'll be driving six white horses,",
+        "She'll be driving six white horses,",
+        "She'll be driving six white horses when she comes.",
+      ]
+    },
+    {
+      title: "Oh! Susanna",
+      artist: "Stephen Foster (1848) — Public Domain",
+      lines: [
+        "I come from Alabama with my banjo on my knee,",
+        "I'm going to Louisiana, my true love for to see.",
+        "It rained all night the day I left,",
+        "The weather it was dry.",
+        "The sun so hot I froze to death,",
+        "Susanna, don't you cry.",
+        "Oh! Susanna, oh don't you cry for me,",
+        "For I come from Alabama with my banjo on my knee.",
+      ]
+    },
+    {
+      title: "La Cucaracha",
+      artist: "Traditional Mexican Folk Song — Public Domain",
+      lines: [
+        "La cucaracha, la cucaracha,",
+        "ya no puede caminar,",
+        "porque no tiene, porque le falta,",
+        "las dos patitas de atrás.",
+        "Ya se van los carrancistas,",
+        "ya se van haciendo bola,",
+        "ya los chinacos se vienen,",
+        "comiendo pura cebolla.",
+      ]
+    },
+    {
+      title: "Cielito Lindo",
+      artist: "Quirino Mendoza y Cortés (1882) — Public Domain",
+      lines: [
+        "De la Sierra Morena,",
+        "cielito lindo, vienen bajando,",
+        "un par de ojitos negros,",
+        "cielito lindo, de contrabando.",
+        "Ay, ay, ay, ay,",
+        "canta y no llores,",
+        "porque cantando se alegran,",
+        "cielito lindo, los corazones.",
+      ]
+    }
+  ];
+
+  let currentSong = 0;
+  let currentLine = 0;
+  let playInterval = null;
+  const PLAY_INTERVAL_MS = 2000;
+
+  const lyricLine = document.getElementById('lyricLine');
+  const lineNumber = document.getElementById('lineNumber');
+  const progressBar = document.getElementById('progressBar');
+  const songTitle = document.getElementById('songTitle');
+  const songArtist = document.getElementById('songArtist');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const playBtn = document.getElementById('playBtn');
+  const songSelect = document.getElementById('songSelect');
+
+  function populateSelect() {
+    songs.forEach((song, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = song.title;
+      songSelect.appendChild(opt);
+    });
+  }
+
+  function showLine(animate = false) {
+    const song = songs[currentSong];
+    const line = song.lines[currentLine];
+
+    if (animate) {
+      lyricLine.classList.add('fade');
+      setTimeout(() => {
+        lyricLine.textContent = line;
+        lyricLine.classList.remove('fade');
+      }, 300);
+    } else {
+      lyricLine.textContent = line;
+    }
+
+    const total = song.lines.length;
+    lineNumber.textContent = `Line ${currentLine + 1} of ${total}`;
+    progressBar.style.width = `${((currentLine + 1) / total) * 100}%`;
+    prevBtn.disabled = currentLine === 0;
+    nextBtn.disabled = currentLine === total - 1;
+  }
+
+  function loadSong(index) {
+    stopPlay();
+    currentSong = index;
+    currentLine = 0;
+    const song = songs[currentSong];
+    songTitle.textContent = song.title;
+    songArtist.textContent = song.artist;
+    showLine();
+  }
+
+  function advance() {
+    const song = songs[currentSong];
+    if (currentLine < song.lines.length - 1) {
+      currentLine++;
+      showLine(true);
+    } else {
+      stopPlay();
+    }
+  }
+
+  function startPlay() {
+    if (playInterval) return;
+    playBtn.setAttribute('aria-pressed', 'true');
+    playBtn.setAttribute('aria-label', 'Pause');
+    playBtn.textContent = '⏸ Pause';
+    playBtn.classList.add('pausing');
+    playInterval = setInterval(advance, PLAY_INTERVAL_MS);
+  }
+
+  function stopPlay() {
+    if (playInterval) {
+      clearInterval(playInterval);
+      playInterval = null;
+    }
+    playBtn.setAttribute('aria-pressed', 'false');
+    playBtn.setAttribute('aria-label', 'Play');
+    playBtn.textContent = '▶ Play';
+    playBtn.classList.remove('pausing');
+  }
+
+  prevBtn.addEventListener('click', () => {
+    stopPlay();
+    if (currentLine > 0) { currentLine--; showLine(true); }
+  });
+
+  nextBtn.addEventListener('click', () => {
+    stopPlay();
+    advance();
+  });
+
+  playBtn.addEventListener('click', () => {
+    if (playInterval) { stopPlay(); } else { startPlay(); }
+  });
+
+  songSelect.addEventListener('change', () => {
+    loadSong(parseInt(songSelect.value, 10));
+  });
+
+  populateSelect();
+  loadSong(0);
+</script>
+</body>
+</html>
